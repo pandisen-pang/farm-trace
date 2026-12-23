@@ -304,3 +304,21 @@ JDK 23 默认关闭注解处理器，Lombok 不生效。父 `pom.xml` 已加 `-p
 
 **激活环境变量**：在 cmd 里执行 `tools\env.cmd`（只对当前窗口生效）；
 永久生效的方法见 `tools\README.md`。上述软件都是解压版，不写注册表、不需要管理员权限。
+---
+
+## 十二、版本管理与推送
+
+- 远程仓库：<https://github.com/pandisen-pang/farm-trace>，分支 `main`
+- 本机仓库级配置（已在 `farm-trace/.git/config` 中设置）：
+  - `http.sslBackend=openssl`（本机 Git 默认的 schannel 在受限环境会取不到凭据）
+  - `http.proxy=http://127.0.0.1:7897`（使用本机系统代理访问 GitHub）
+- 每完成一个阶段：
+
+```bat
+dev\push.cmd "阶段说明，例如：阶段二 完成检测报告上传与数据看板"
+```
+
+脚本会 `git add -A`、`git commit`、`git push`。
+
+> 首次推送需要 GitHub 认证：可用 Git Credential Manager 浏览器登录，或使用具有该仓库写权限的 Personal Access Token。
+> 数据库口令、JWT 密钥等均为本地演示配置，公开仓库如介意可改为环境变量注入。
