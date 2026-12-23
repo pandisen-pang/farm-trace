@@ -15,20 +15,22 @@ if "%JAVA_HOME%"=="" (
   exit /b 1
 )
 
-where mvn >nul 2>nul
-if %errorlevel%==0 (
-  set "MVN=mvn"
-) else if exist "C:\Program Files\JetBrains\IntelliJ IDEA Community Edition 2024.2.4\plugins\maven\lib\maven3\bin\mvn.cmd" (
+rem Resolve mvn.cmd to an absolute path first.
+rem NOTE: do NOT use `call "mvn" ...` -- cmd treats the quoted name as a file name and fails silently.
+set "MVN="
+for /f "delims=" %%i in ('where mvn.cmd 2^>nul') do if not defined MVN set "MVN=%%i"
+if not defined MVN if exist "C:\Program Files\JetBrains\IntelliJ IDEA Community Edition 2024.2.4\plugins\maven\lib\maven3\bin\mvn.cmd" (
   set "MVN=C:\Program Files\JetBrains\IntelliJ IDEA Community Edition 2024.2.4\plugins\maven\lib\maven3\bin\mvn.cmd"
-) else (
-  echo [ERROR] Maven not found. Install Maven or open the project in IntelliJ IDEA and use its bundled Maven.
+)
+if not defined MVN (
+  echo [ERROR] Maven not found. Install Maven 3.9+ or open the project in IntelliJ IDEA and use its bundled Maven.
   exit /b 1
 )
 
 echo [build] using JAVA_HOME=%JAVA_HOME%
 echo [build] using %MVN%
-call "%MVN%" -B -f "%ROOT%\pom.xml" -s "%HERE%settings.xml" -DskipTests package
-if %errorlevel% neq 0 (
+call "%MVN%" -B -f "%ROOT%\pom.xml" -s "%HERE%\settings.xml" -DskipTests package
+if errorlevel 1 (
   echo [ERROR] build failed
   exit /b 1
 )
