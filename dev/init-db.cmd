@@ -22,4 +22,4 @@ echo [3/3] import data.sql
 "%MYSQL%" --host=127.0.0.1 --port=3307 --user=root --password=Root@2026 --default-character-set=utf8mb4 -e "source %ROOT%/sql/data.sql"
 if %errorlevel% neq 0 exit /b 1
 
-echo [OK] database farm_trace initialized (27 tables + demo data)
+echo [OK] database farm_trace initialized (29 tables + demo data)

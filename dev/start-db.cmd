@@ -23,5 +23,25 @@ if %errorlevel%==0 (
   exit /b 0
 )
 
-start "farm-trace-mysql" /min "%BASE%\bin\mysqld.exe" --defaults-file="%INI%" --console
-echo [OK] MySQL(3307) starting, log: %HERE%mysql\log\error.log
+rem NOTE: do NOT add --console here. With log-error configured in my.ini,
+rem MySQL 8.0.15 exits immediately when --console is also given.
+start "farm-trace-mysql" /min "%BASE%\bin\mysqld.exe" --defaults-file="%INI%"
+
+rem wait for the port (up to ~20 seconds)
+set /a tries=0
+:waitloop
+netstat -ano | findstr ":3307 " | findstr LISTENING >nul
+if not errorlevel 1 goto ready
+set /a tries+=1
+if %tries% geq 20 goto failed
+ping -n 2 127.0.0.1 >nul
+goto waitloop
+
+:ready
+echo [OK] MySQL(3307) is ready
+exit /b 0
+
+:failed
+echo [ERROR] MySQL did not start within 20 seconds.
+echo         Check log: %HERE%mysql\log\error.log
+exit /b 1
