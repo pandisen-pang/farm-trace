@@ -1,0 +1,429 @@
+-- 农产品溯源系统 数据库脚本（MySQL 8.0，utf8mb4）
+-- 生成时间：由 gen_project.py 自动生成
+
+CREATE DATABASE IF NOT EXISTS farm_trace DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
+USE farm_trace;
+
+SET NAMES utf8mb4;
+
+-- 系统用户
+DROP TABLE IF EXISTS `sys_user`;
+CREATE TABLE `sys_user` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `username` VARCHAR(50) DEFAULT NULL COMMENT '登录账号',
+  `password` VARCHAR(100) DEFAULT NULL COMMENT '密码（BCrypt）',
+  `real_name` VARCHAR(50) DEFAULT NULL COMMENT '姓名',
+  `phone` VARCHAR(20) DEFAULT NULL COMMENT '手机号',
+  `ent_id` BIGINT DEFAULT NULL COMMENT '所属企业/主体ID',
+  `role_code` VARCHAR(30) DEFAULT NULL COMMENT '角色编码',
+  `status` INT DEFAULT NULL COMMENT '状态 1启用0禁用',
+  `create_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_username` (`username`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='系统用户';
+
+-- 角色
+DROP TABLE IF EXISTS `sys_role`;
+CREATE TABLE `sys_role` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `role_code` VARCHAR(30) DEFAULT NULL COMMENT '角色编码',
+  `role_name` VARCHAR(50) DEFAULT NULL COMMENT '角色名称',
+  `remark` VARCHAR(200) DEFAULT NULL COMMENT '备注',
+  `create_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='角色';
+
+-- 用户角色关联
+DROP TABLE IF EXISTS `sys_user_role`;
+CREATE TABLE `sys_user_role` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `user_id` BIGINT DEFAULT NULL COMMENT '用户ID',
+  `role_id` BIGINT DEFAULT NULL COMMENT '角色ID',
+  `create_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户角色关联';
+
+-- 农户/生产者
+DROP TABLE IF EXISTS `t_farmer`;
+CREATE TABLE `t_farmer` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `farmer_code` VARCHAR(50) DEFAULT NULL COMMENT '农户编码',
+  `farmer_name` VARCHAR(50) DEFAULT NULL COMMENT '农户姓名',
+  `phone` VARCHAR(20) DEFAULT NULL COMMENT '联系电话',
+  `id_card` VARCHAR(30) DEFAULT NULL COMMENT '身份证号',
+  `address` VARCHAR(200) DEFAULT NULL COMMENT '住址',
+  `credit_level` VARCHAR(10) DEFAULT NULL COMMENT '信用等级',
+  `create_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  PRIMARY KEY (`id`),
+  KEY `idx_farmer_code` (`farmer_code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='农户/生产者';
+
+-- 企业主体
+DROP TABLE IF EXISTS `t_enterprise`;
+CREATE TABLE `t_enterprise` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `ent_code` VARCHAR(50) DEFAULT NULL COMMENT '企业编码',
+  `ent_name` VARCHAR(100) DEFAULT NULL COMMENT '企业名称',
+  `ent_type` VARCHAR(30) DEFAULT NULL COMMENT '类型：种植/加工/流通',
+  `legal_person` VARCHAR(50) DEFAULT NULL COMMENT '法人',
+  `phone` VARCHAR(20) DEFAULT NULL COMMENT '联系电话',
+  `address` VARCHAR(200) DEFAULT NULL COMMENT '地址',
+  `license_no` VARCHAR(80) DEFAULT NULL COMMENT '营业执照号',
+  `create_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='企业主体';
+
+-- 种植/养殖基地
+DROP TABLE IF EXISTS `t_base`;
+CREATE TABLE `t_base` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `base_code` VARCHAR(50) DEFAULT NULL COMMENT '基地编码',
+  `base_name` VARCHAR(100) DEFAULT NULL COMMENT '基地名称',
+  `farmer_id` BIGINT DEFAULT NULL COMMENT '负责人ID',
+  `province` VARCHAR(50) DEFAULT NULL COMMENT '省',
+  `city` VARCHAR(50) DEFAULT NULL COMMENT '市',
+  `county` VARCHAR(50) DEFAULT NULL COMMENT '县',
+  `address` VARCHAR(200) DEFAULT NULL COMMENT '详细地址',
+  `area` DECIMAL(12,2) DEFAULT NULL COMMENT '面积（亩）',
+  `soil_type` VARCHAR(50) DEFAULT NULL COMMENT '土壤类型',
+  `lng` VARCHAR(30) DEFAULT NULL COMMENT '经度',
+  `lat` VARCHAR(30) DEFAULT NULL COMMENT '纬度',
+  `create_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  PRIMARY KEY (`id`),
+  KEY `idx_base_code` (`base_code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='种植/养殖基地';
+
+-- 地块
+DROP TABLE IF EXISTS `t_plot`;
+CREATE TABLE `t_plot` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `plot_code` VARCHAR(50) DEFAULT NULL COMMENT '地块编码',
+  `base_id` BIGINT DEFAULT NULL COMMENT '所属基地',
+  `plot_name` VARCHAR(50) DEFAULT NULL COMMENT '地块名称',
+  `area` DECIMAL(12,2) DEFAULT NULL COMMENT '面积（亩）',
+  `crop` VARCHAR(50) DEFAULT NULL COMMENT '种植作物',
+  `create_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='地块';
+
+-- 农产品品类
+DROP TABLE IF EXISTS `t_category`;
+CREATE TABLE `t_category` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `category_code` VARCHAR(50) DEFAULT NULL COMMENT '品类编码',
+  `category_name` VARCHAR(50) DEFAULT NULL COMMENT '品类名称',
+  `parent_id` BIGINT DEFAULT NULL COMMENT '父级ID',
+  `remark` VARCHAR(200) DEFAULT NULL COMMENT '备注',
+  `create_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='农产品品类';
+
+-- 农产品
+DROP TABLE IF EXISTS `t_product`;
+CREATE TABLE `t_product` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `product_code` VARCHAR(50) DEFAULT NULL COMMENT '产品编码',
+  `product_name` VARCHAR(100) DEFAULT NULL COMMENT '产品名称',
+  `category_id` BIGINT DEFAULT NULL COMMENT '品类ID',
+  `unit` VARCHAR(20) DEFAULT NULL COMMENT '计量单位',
+  `shelf_life` INT DEFAULT NULL COMMENT '保质期（天）',
+  `remark` VARCHAR(200) DEFAULT NULL COMMENT '备注',
+  `create_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  PRIMARY KEY (`id`),
+  KEY `idx_product_code` (`product_code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='农产品';
+
+-- 生产批次
+DROP TABLE IF EXISTS `t_batch`;
+CREATE TABLE `t_batch` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `batch_no` VARCHAR(50) DEFAULT NULL COMMENT '批次号',
+  `product_id` BIGINT DEFAULT NULL COMMENT '产品ID',
+  `base_id` BIGINT DEFAULT NULL COMMENT '基地ID',
+  `farmer_id` BIGINT DEFAULT NULL COMMENT '农户ID',
+  `plant_date` DATETIME DEFAULT NULL COMMENT '种植/开始时间',
+  `harvest_date` DATETIME DEFAULT NULL COMMENT '采收时间',
+  `quantity` DECIMAL(12,2) DEFAULT NULL COMMENT '产量',
+  `unit` VARCHAR(20) DEFAULT NULL COMMENT '单位',
+  `status` VARCHAR(20) DEFAULT NULL COMMENT '状态：种植中/已采收/已加工',
+  `remark` VARCHAR(200) DEFAULT NULL COMMENT '备注',
+  `create_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  PRIMARY KEY (`id`),
+  KEY `idx_batch_no` (`batch_no`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='生产批次';
+
+-- 农事操作记录
+DROP TABLE IF EXISTS `t_farming_record`;
+CREATE TABLE `t_farming_record` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `batch_id` BIGINT DEFAULT NULL COMMENT '批次ID',
+  `record_type` VARCHAR(30) DEFAULT NULL COMMENT '类型：播种/施肥/用药/灌溉/采收',
+  `operation_date` DATETIME DEFAULT NULL COMMENT '操作时间',
+  `operator` VARCHAR(50) DEFAULT NULL COMMENT '操作人',
+  `content` VARCHAR(500) DEFAULT NULL COMMENT '操作内容',
+  `material_name` VARCHAR(100) DEFAULT NULL COMMENT '使用物料',
+  `dosage` VARCHAR(50) DEFAULT NULL COMMENT '用量',
+  `create_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  PRIMARY KEY (`id`),
+  KEY `idx_batch` (`batch_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='农事操作记录';
+
+-- 农业投入品
+DROP TABLE IF EXISTS `t_input_material`;
+CREATE TABLE `t_input_material` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `material_code` VARCHAR(50) DEFAULT NULL COMMENT '投入品编码',
+  `material_name` VARCHAR(100) DEFAULT NULL COMMENT '名称',
+  `material_type` VARCHAR(30) DEFAULT NULL COMMENT '类型：农药/化肥/种子',
+  `brand` VARCHAR(50) DEFAULT NULL COMMENT '品牌',
+  `supplier` VARCHAR(100) DEFAULT NULL COMMENT '供应商',
+  `safe_interval` INT DEFAULT NULL COMMENT '安全间隔期（天）',
+  `create_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='农业投入品';
+
+-- 投入品使用记录
+DROP TABLE IF EXISTS `t_input_usage`;
+CREATE TABLE `t_input_usage` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `batch_id` BIGINT DEFAULT NULL COMMENT '批次ID',
+  `material_id` BIGINT DEFAULT NULL COMMENT '投入品ID',
+  `usage_date` DATETIME DEFAULT NULL COMMENT '使用时间',
+  `dosage` VARCHAR(50) DEFAULT NULL COMMENT '用量',
+  `operator` VARCHAR(50) DEFAULT NULL COMMENT '操作人',
+  `remark` VARCHAR(200) DEFAULT NULL COMMENT '备注',
+  `create_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='投入品使用记录';
+
+-- 质量检测报告
+DROP TABLE IF EXISTS `t_inspection`;
+CREATE TABLE `t_inspection` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `batch_id` BIGINT DEFAULT NULL COMMENT '批次ID',
+  `report_no` VARCHAR(60) DEFAULT NULL COMMENT '报告编号',
+  `inspect_org` VARCHAR(100) DEFAULT NULL COMMENT '检测机构',
+  `inspect_date` DATETIME DEFAULT NULL COMMENT '检测时间',
+  `result` VARCHAR(20) DEFAULT NULL COMMENT '结论：合格/不合格',
+  `item_json` TEXT DEFAULT NULL COMMENT '检测项目（JSON）',
+  `report_url` VARCHAR(200) DEFAULT NULL COMMENT '报告文件地址',
+  `create_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='质量检测报告';
+
+-- 加工批次
+DROP TABLE IF EXISTS `t_process_batch`;
+CREATE TABLE `t_process_batch` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `process_no` VARCHAR(50) DEFAULT NULL COMMENT '加工单号',
+  `batch_id` BIGINT DEFAULT NULL COMMENT '原料批次ID',
+  `enterprise_id` BIGINT DEFAULT NULL COMMENT '加工企业ID',
+  `process_date` DATETIME DEFAULT NULL COMMENT '加工时间',
+  `process_type` VARCHAR(30) DEFAULT NULL COMMENT '加工方式：清洗/分级/包装',
+  `spec` VARCHAR(50) DEFAULT NULL COMMENT '规格',
+  `quantity` DECIMAL(12,2) DEFAULT NULL COMMENT '数量',
+  `operator` VARCHAR(50) DEFAULT NULL COMMENT '操作人',
+  `create_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  PRIMARY KEY (`id`),
+  KEY `idx_process_no` (`process_no`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='加工批次';
+
+-- 包装
+DROP TABLE IF EXISTS `t_package`;
+CREATE TABLE `t_package` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `package_no` VARCHAR(50) DEFAULT NULL COMMENT '包装编号',
+  `process_id` BIGINT DEFAULT NULL COMMENT '加工批次ID',
+  `spec` VARCHAR(50) DEFAULT NULL COMMENT '规格',
+  `unit` VARCHAR(20) DEFAULT NULL COMMENT '单位',
+  `quantity` DECIMAL(12,2) DEFAULT NULL COMMENT '数量',
+  `qr_url` VARCHAR(200) DEFAULT NULL COMMENT '二维码地址',
+  `create_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='包装';
+
+-- 仓库
+DROP TABLE IF EXISTS `t_warehouse`;
+CREATE TABLE `t_warehouse` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `warehouse_code` VARCHAR(50) DEFAULT NULL COMMENT '仓库编码',
+  `warehouse_name` VARCHAR(100) DEFAULT NULL COMMENT '仓库名称',
+  `enterprise_id` BIGINT DEFAULT NULL COMMENT '所属企业',
+  `address` VARCHAR(200) DEFAULT NULL COMMENT '地址',
+  `create_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='仓库';
+
+-- 出入库记录
+DROP TABLE IF EXISTS `t_stock_record`;
+CREATE TABLE `t_stock_record` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `warehouse_id` BIGINT DEFAULT NULL COMMENT '仓库ID',
+  `package_id` BIGINT DEFAULT NULL COMMENT '包装ID',
+  `stock_type` VARCHAR(10) DEFAULT NULL COMMENT '类型：IN/OUT',
+  `quantity` DECIMAL(12,2) DEFAULT NULL COMMENT '数量',
+  `stock_date` DATETIME DEFAULT NULL COMMENT '时间',
+  `operator` VARCHAR(50) DEFAULT NULL COMMENT '操作人',
+  `create_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='出入库记录';
+
+-- 物流单
+DROP TABLE IF EXISTS `t_logistics`;
+CREATE TABLE `t_logistics` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `logistics_no` VARCHAR(50) DEFAULT NULL COMMENT '物流单号',
+  `enterprise_id` BIGINT DEFAULT NULL COMMENT '发货企业',
+  `dealer_id` BIGINT DEFAULT NULL COMMENT '经销商ID',
+  `send_date` DATETIME DEFAULT NULL COMMENT '发货时间',
+  `receive_date` DATETIME DEFAULT NULL COMMENT '签收时间',
+  `status` VARCHAR(20) DEFAULT NULL COMMENT '状态：运输中/已签收',
+  `car_no` VARCHAR(20) DEFAULT NULL COMMENT '车牌号',
+  `create_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  PRIMARY KEY (`id`),
+  KEY `idx_logistics_no` (`logistics_no`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='物流单';
+
+-- 物流节点
+DROP TABLE IF EXISTS `t_logistics_node`;
+CREATE TABLE `t_logistics_node` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `logistics_id` BIGINT DEFAULT NULL COMMENT '物流单ID',
+  `node_time` DATETIME DEFAULT NULL COMMENT '节点时间',
+  `node_type` VARCHAR(30) DEFAULT NULL COMMENT '类型：出库/中转/到达',
+  `location` VARCHAR(100) DEFAULT NULL COMMENT '地点',
+  `operator` VARCHAR(50) DEFAULT NULL COMMENT '操作人',
+  `remark` VARCHAR(200) DEFAULT NULL COMMENT '备注',
+  `create_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='物流节点';
+
+-- 经销商
+DROP TABLE IF EXISTS `t_dealer`;
+CREATE TABLE `t_dealer` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `dealer_code` VARCHAR(50) DEFAULT NULL COMMENT '经销商编码',
+  `dealer_name` VARCHAR(100) DEFAULT NULL COMMENT '名称',
+  `contact` VARCHAR(50) DEFAULT NULL COMMENT '联系人',
+  `phone` VARCHAR(20) DEFAULT NULL COMMENT '电话',
+  `address` VARCHAR(200) DEFAULT NULL COMMENT '地址',
+  `create_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  PRIMARY KEY (`id`),
+  KEY `idx_dealer_code` (`dealer_code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='经销商';
+
+-- 销售记录
+DROP TABLE IF EXISTS `t_sale_order`;
+CREATE TABLE `t_sale_order` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `order_no` VARCHAR(50) DEFAULT NULL COMMENT '订单号',
+  `dealer_id` BIGINT DEFAULT NULL COMMENT '经销商ID',
+  `package_id` BIGINT DEFAULT NULL COMMENT '包装ID',
+  `quantity` DECIMAL(12,2) DEFAULT NULL COMMENT '数量',
+  `amount` DECIMAL(12,2) DEFAULT NULL COMMENT '金额',
+  `sale_date` DATETIME DEFAULT NULL COMMENT '销售时间',
+  `create_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='销售记录';
+
+-- 溯源码
+DROP TABLE IF EXISTS `t_trace_code`;
+CREATE TABLE `t_trace_code` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `trace_code` VARCHAR(60) DEFAULT NULL COMMENT '溯源码',
+  `batch_id` BIGINT DEFAULT NULL COMMENT '批次ID',
+  `package_id` BIGINT DEFAULT NULL COMMENT '包装ID',
+  `qr_content` VARCHAR(200) DEFAULT NULL COMMENT '二维码内容',
+  `status` VARCHAR(20) DEFAULT NULL COMMENT '状态：正常/已作废',
+  `scan_count` INT DEFAULT NULL COMMENT '扫码次数',
+  `create_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  PRIMARY KEY (`id`),
+  KEY `idx_trace_code` (`trace_code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='溯源码';
+
+-- 溯源事件（时间轴）
+DROP TABLE IF EXISTS `t_trace_event`;
+CREATE TABLE `t_trace_event` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `trace_code` VARCHAR(60) DEFAULT NULL COMMENT '溯源码',
+  `event_type` VARCHAR(30) DEFAULT NULL COMMENT '事件类型：生产/检测/加工/仓储/物流/销售',
+  `event_time` DATETIME DEFAULT NULL COMMENT '事件时间',
+  `title` VARCHAR(100) DEFAULT NULL COMMENT '标题',
+  `content` VARCHAR(500) DEFAULT NULL COMMENT '内容',
+  `link_id` BIGINT DEFAULT NULL COMMENT '关联业务ID',
+  `create_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='溯源事件（时间轴）';
+
+-- 扫码记录
+DROP TABLE IF EXISTS `t_scan_log`;
+CREATE TABLE `t_scan_log` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `trace_code` VARCHAR(60) DEFAULT NULL COMMENT '溯源码',
+  `scan_time` DATETIME DEFAULT NULL COMMENT '扫码时间',
+  `ip` VARCHAR(50) DEFAULT NULL COMMENT 'IP',
+  `region` VARCHAR(100) DEFAULT NULL COMMENT '归属地',
+  `user_agent` VARCHAR(255) DEFAULT NULL COMMENT '浏览器UA',
+  `create_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='扫码记录';
+
+-- 附件
+DROP TABLE IF EXISTS `t_attachment`;
+CREATE TABLE `t_attachment` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `biz_type` VARCHAR(30) DEFAULT NULL COMMENT '业务类型',
+  `biz_id` BIGINT DEFAULT NULL COMMENT '业务ID',
+  `file_name` VARCHAR(120) DEFAULT NULL COMMENT '文件名',
+  `file_url` VARCHAR(255) DEFAULT NULL COMMENT '文件地址',
+  `create_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='附件';
+
+-- 操作日志
+DROP TABLE IF EXISTS `t_operation_log`;
+CREATE TABLE `t_operation_log` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `user_id` BIGINT DEFAULT NULL COMMENT '操作人',
+  `module` VARCHAR(50) DEFAULT NULL COMMENT '模块',
+  `action` VARCHAR(200) DEFAULT NULL COMMENT '动作',
+  `ip` VARCHAR(50) DEFAULT NULL COMMENT 'IP',
+  `create_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='操作日志';
+
+-- 数据字典
+DROP TABLE IF EXISTS `t_dict`;
+CREATE TABLE `t_dict` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `dict_type` VARCHAR(50) DEFAULT NULL COMMENT '字典类型，如 record_type / batch_status',
+  `dict_code` VARCHAR(50) DEFAULT NULL COMMENT '字典编码（存库值）',
+  `dict_label` VARCHAR(100) DEFAULT NULL COMMENT '显示名称',
+  `sort_no` INT DEFAULT NULL COMMENT '排序号',
+  `status` INT DEFAULT NULL COMMENT '状态 1启用 0停用',
+  `remark` VARCHAR(200) DEFAULT NULL COMMENT '备注',
+  `create_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  PRIMARY KEY (`id`),
+  KEY `idx_dict_type` (`dict_type`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='数据字典';
+
+-- 召回记录
+DROP TABLE IF EXISTS `t_recall`;
+CREATE TABLE `t_recall` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `recall_no` VARCHAR(50) DEFAULT NULL COMMENT '召回单号',
+  `batch_id` BIGINT DEFAULT NULL COMMENT '批次ID',
+  `trace_code` VARCHAR(60) DEFAULT NULL COMMENT '关联溯源码（可为空）',
+  `reason` VARCHAR(255) DEFAULT NULL COMMENT '召回原因',
+  `quantity` DECIMAL(12,2) DEFAULT NULL COMMENT '召回数量',
+  `unit` VARCHAR(20) DEFAULT NULL COMMENT '单位',
+  `recall_time` DATETIME DEFAULT NULL COMMENT '召回时间',
+  `status` VARCHAR(20) DEFAULT NULL COMMENT '状态：进行中/已完成',
+  `operator` VARCHAR(50) DEFAULT NULL COMMENT '操作人',
+  `remark` VARCHAR(200) DEFAULT NULL COMMENT '备注',
+  `create_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  PRIMARY KEY (`id`),
+  KEY `idx_recall_batch` (`batch_id`),
+  KEY `idx_recall_no` (`recall_no`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='召回记录';
+

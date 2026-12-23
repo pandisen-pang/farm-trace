@@ -1,0 +1,32 @@
+# build output
+target/
+*.jar
+!dev/*.jar
+
+# intellij idea
+.idea/
+*.iml
+out/
+
+# local mysql instance (data is machine specific)
+dev/mysql/data/
+dev/mysql/log/
+dev/mysql/mysqld.pid
+
+# logs
+*.log
+logs/
+
+# os
+Thumbs.db
+.DS_Store
+
+dev/e2e-logs/
+
+frontend/node_modules/
+frontend/dist/
+e2e-logs/
+
+dev/jmeter-logs/
+
+uploads/

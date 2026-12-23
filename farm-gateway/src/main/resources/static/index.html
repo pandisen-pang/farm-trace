@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>农产品溯源查询</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+            background: linear-gradient(160deg, #f2f8f2 0%, #eaf3ff 100%);
+            color: #24312b;
+            min-height: 100vh;
+        }
+        .wrap { max-width: 860px; margin: 0 auto; padding: 28px 18px 60px; }
+        h1 { font-size: 22px; margin: 6px 0 4px; letter-spacing: 1px; }
+        .sub { color: #6b7c72; font-size: 13px; margin-bottom: 20px; }
+        .card {
+            background: #fff; border-radius: 14px; padding: 18px 20px;
+            box-shadow: 0 6px 22px rgba(45, 90, 60, .08); margin-bottom: 16px;
+        }
+        .search { display: flex; gap: 10px; }
+        .search input {
+            flex: 1; padding: 11px 14px; border: 1px solid #d7e3da; border-radius: 9px;
+            font-size: 15px; outline: none;
+        }
+        .search input:focus { border-color: #4caf7d; }
+        .search button {
+            padding: 11px 22px; border: none; border-radius: 9px; cursor: pointer;
+            background: #3f9c6b; color: #fff; font-size: 15px;
+        }
+        .search button:hover { background: #35875c; }
+        .demo { font-size: 12px; color: #91a29a; margin-top: 8px; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+        .kv { background: #f7faf8; border-radius: 10px; padding: 10px 12px; }
+        .kv .k { font-size: 12px; color: #7c8d85; }
+        .kv .v { font-size: 15px; font-weight: 600; margin-top: 4px; word-break: break-all; }
+        h2 { font-size: 15px; margin: 0 0 14px; padding-left: 10px; border-left: 4px solid #3f9c6b; }
+        .timeline { position: relative; padding-left: 22px; }
+        .timeline::before {
+            content: ""; position: absolute; left: 6px; top: 4px; bottom: 4px;
+            width: 2px; background: #dbe9e0;
+        }
+        .node { position: relative; padding-bottom: 16px; }
+        .node::before {
+            content: ""; position: absolute; left: -20px; top: 4px; width: 10px; height: 10px;
+            border-radius: 50%; background: #3f9c6b; border: 2px solid #fff;
+        }
+        .node .t { font-size: 12px; color: #8b9c93; }
+        .node .title { font-weight: 600; margin: 2px 0; }
+        .node .body { font-size: 13px; color: #55655d; }
+        .tag {
+            display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 20px;
+            background: #e8f5ee; color: #2f7d55; margin-left: 6px;
+        }
+        .err { color: #c0392b; font-size: 14px; }
+        .empty { color: #8b9c93; font-size: 14px; }
+        footer { text-align: center; color: #9aaba2; font-size: 12px; margin-top: 26px; }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <h1>农产品溯源查询</h1>
+    <div class="sub">输入包装上的溯源码，查看从生产、检测、加工到流通的全链条信息</div>
+
+    <div class="card">
+        <div class="search">
+            <input id="code" placeholder="请输入溯源码，例如 FT2026000001" value="FT2026000001">
+            <button onclick="query()">查询</button>
+        </div>
+        <div class="demo">演示数据：FT2026000001（红富士苹果）｜接口：GET /api/trace/{溯源码}</div>
+    </div>
+
+    <div id="result"></div>
+    <footer>基于 Spring Cloud 的农产品溯源系统 · 演示页面</footer>
+</div>
+
+<script>
+    const $ = (id) => document.getElementById(id);
+
+    function esc(s) {
+        return String(s === null || s === undefined ? '-' : s)
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function kv(k, v) {
+        return `<div class="kv"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div></div>`;
+    }
+
+    function fmt(t) {
+        if (!t) return '-';
+        return String(t).replace('T', ' ').substring(0, 16);
+    }
+
+    async function query() {
+        const code = $('code').value.trim();
+        const box = $('result');
+        if (!code) { box.innerHTML = '<div class="card err">请输入溯源码</div>'; return; }
+        box.innerHTML = '<div class="card empty">查询中…</div>';
+        try {
+            const resp = await fetch('/api/trace/' + encodeURIComponent(code));
+            const json = await resp.json();
+            if (json.code !== 200) {
+                box.innerHTML = `<div class="card err">${esc(json.msg)}</div>`;
+                return;
+            }
+            render(json.data);
+        } catch (e) {
+            box.innerHTML = `<div class="card err">请求失败：${esc(e.message)}</div>`;
+        }
+    }
+
+    function render(d) {
+        const p = d.product || {}, b = d.batch || {}, base = d.base || {}, f = d.farmer || {};
+        let html = `<div class="card">
+            <h2>产品信息</h2>
+            <div class="grid">
+                ${kv('产品名称', p.productName)}
+                ${kv('批次号', b.batchNo)}
+                ${kv('种植基地', base.baseName)}
+                ${kv('产地', (base.province || '') + (base.city || '') + (base.county || ''))}
+                ${kv('生产者', f.farmerName)}
+                ${kv('采收时间', fmt(b.harvestDate))}
+                ${kv('溯源码', d.traceCode)}
+                ${kv('扫码次数', d.scanCount)}
+            </div>
+            <div style="display:flex; align-items:center; gap:14px; margin-top:14px;">
+                <img src="/api/trace/qr/${encodeURIComponent(d.traceCode)}" width="120" height="120" alt="溯源码二维码">
+                <div style="font-size:13px; color:#6b7c72;">扫码或长按识别二维码，<br>即可查看该产品的全链路溯源信息</div>
+            </div>
+        </div>`;
+
+        html += `<div class="card"><h2>溯源时间轴</h2><div class="timeline">`;
+        const events = d.events || [];
+        if (!events.length) {
+            html += '<div class="empty">暂无溯源事件</div>';
+        } else {
+            events.forEach(e => {
+                html += `<div class="node">
+                    <div class="t">${fmt(e.eventTime)}</div>
+                    <div class="title">${esc(e.title)}<span class="tag">${esc(e.eventType)}</span></div>
+                    <div class="body">${esc(e.content)}</div>
+                </div>`;
+            });
+        }
+        html += `</div></div>`;
+
+        const ins = d.inspections || [];
+        if (ins.length) {
+            html += `<div class="card"><h2>质量检测</h2><div class="grid">`;
+            ins.forEach(i => {
+                html += kv('检测机构', i.inspectOrg) + kv('检测结论', i.result) + kv('报告编号', i.reportNo);
+            });
+            html += `</div></div>`;
+        }
+
+        const nodes = d.nodes || [];
+        if (nodes.length || d.logistics) {
+            html += `<div class="card"><h2>物流轨迹</h2><div class="timeline">`;
+            nodes.forEach(n => {
+                html += `<div class="node">
+                    <div class="t">${fmt(n.nodeTime)}</div>
+                    <div class="title">${esc(n.nodeType)}<span class="tag">${esc(n.location)}</span></div>
+                    <div class="body">${esc(n.remark)}</div>
+                </div>`;
+            });
+            html += `</div></div>`;
+        }
+
+        $('result').innerHTML = html;
+    }
+
+    $('code').addEventListener('keydown', e => { if (e.key === 'Enter') query(); });
+    query();
+</script>
+</body>
+</html>

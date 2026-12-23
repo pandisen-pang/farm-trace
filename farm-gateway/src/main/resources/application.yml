@@ -1,0 +1,64 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: farm-gateway
+  cloud:
+    gateway:
+      discovery:
+        locator:
+          enabled: false   # 关闭自动路由，全部显式配置，便于理解与排查
+      routes:
+        # 认证服务 + 数据字典
+        - id: farm-auth-service
+          uri: lb://farm-auth-service
+          predicates:
+            - Path=/api/auth/**,/api/dict/**
+
+        # 生产服务：主体、基地、地块、品类、产品、批次、农事、检测、投入品
+        - id: farm-production-service
+          uri: lb://farm-production-service
+          predicates:
+            - Path=/api/farmer/**,/api/enterprise/**,/api/base/**,/api/plot/**,/api/category/**,/api/product/**,/api/batch/**,/api/farming/**,/api/inspection/**,/api/material/**,/api/usage/**
+
+        # 流通服务：加工、包装、仓储、物流、经销商、销售、召回
+        - id: farm-circulation-service
+          uri: lb://farm-circulation-service
+          predicates:
+            - Path=/api/process/**,/api/package/**,/api/warehouse/**,/api/stock/**,/api/logistics/**,/api/dealer/**,/api/sale/**,/api/recall/**
+
+        # 溯源服务：溯源码、扫码查询
+        - id: farm-trace-service
+          uri: lb://farm-trace-service
+          predicates:
+            - Path=/api/trace/**
+
+        # 检测报告等上传文件（静态资源，由生产服务提供）
+        - id: farm-files
+          uri: lb://farm-production-service
+          predicates:
+            - Path=/files/**
+      globalcors:
+        add-to-simple-url-handler-mapping: true
+        cors-configurations:
+          '[/**]':
+            allowedOriginPatterns: "*"
+            allowedMethods: "*"
+            allowedHeaders: "*"
+            allowCredentials: true
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
+    # 加快注册表拉取频率（默认 30s），否则刚启动时网关会短暂 503
+    registry-fetch-interval-seconds: 5
+  instance:
+    prefer-ip-address: true
+    lease-renewal-interval-in-seconds: 5
+    lease-expiration-duration-in-seconds: 15
+
+logging:
+  level:
+    org.springframework.cloud.gateway: info
