@@ -12,7 +12,7 @@
         <el-menu-item index="/recall">召回管理</el-menu-item>
         <el-menu-item index="/users">用户管理</el-menu-item>
       </el-menu>
-      <div class="aside-tip">扫码查询页：<br><a href="/" target="_blank">打开消费者端</a></div>
+      <div class="aside-tip">溯源查询页：<br><a href="/" target="_blank">打开消费者端</a></div>
     </el-aside>
 
     <el-container>

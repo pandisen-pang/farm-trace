@@ -89,6 +89,45 @@ public class AuthController {
     }
 
     /**
+     * 自助注册：游客可注册账号，默认角色 FARMER（农户）
+     */
+    @PostMapping("/register")
+    public R<Map<String, Object>> register(@RequestBody SysUser user) {
+        if (user.getUsername() == null || user.getUsername().isBlank()
+                || user.getPassword() == null || user.getPassword().isBlank()) {
+            throw new BusinessException("账号和密码不能为空");
+        }
+        String username = user.getUsername().trim();
+        if (username.length() < 3 || username.length() > 30) {
+            throw new BusinessException("账号长度需为 3~30 位");
+        }
+        if (user.getPassword().length() < 6) {
+            throw new BusinessException("密码长度不能少于 6 位");
+        }
+        Long exists = userMapper.selectCount(
+                Wrappers.<SysUser>lambdaQuery().eq(SysUser::getUsername, username));
+        if (exists != null && exists > 0) {
+            throw new BusinessException("账号已存在：" + username);
+        }
+        SysUser entity = new SysUser();
+        entity.setUsername(username);
+        entity.setPassword(passwordEncoder.encode(user.getPassword()));
+        entity.setRealName((user.getRealName() == null || user.getRealName().isBlank())
+                ? username : user.getRealName());
+        entity.setPhone(user.getPhone());
+        entity.setRoleCode("FARMER");
+        entity.setStatus(1);
+        userMapper.insert(entity);
+
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("id", entity.getId());
+        data.put("username", entity.getUsername());
+        data.put("realName", entity.getRealName());
+        data.put("roleCode", entity.getRoleCode());
+        return R.ok(data);
+    }
+
+    /**
      * 用户列表（管理端）
      */
     @GetMapping("/users")

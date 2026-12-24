@@ -1,4 +1,4 @@
-# farm-trace end-to-end self test
+﻿# farm-trace end-to-end self test
 # Usage: powershell -NoProfile -ExecutionPolicy Bypass -File dev\e2e-test.ps1
 # Starts an isolated MySQL(3307), imports schema+data, launches all 6 services,
 # verifies login / 401 / trace chain / demo page, then shuts everything down.
@@ -132,6 +132,20 @@ try {
     "OK  unauthorized request rejected: $($_.Exception.Response.StatusCode.value__)"
 }
 
+# self-register (public) + login with the new account + cleanup
+try {
+    $uname = 'e2e_reg_' + (Get-Random -Minimum 10000 -Maximum 99999)
+    $rb = '{"username":"' + $uname + '","password":"123456","realName":"注册测试","phone":"13900000000"}'
+    $reg = Invoke-RestMethod -Uri 'http://127.0.0.1:8080/api/auth/register' -Method Post -ContentType 'application/json' -Body $rb -TimeoutSec 15
+    "OK  register code=$($reg.code) id=$($reg.data.id) user=$($reg.data.username) role=$($reg.data.roleCode)"
+    $lb2 = '{"username":"' + $uname + '","password":"123456"}'
+    $l3 = Invoke-RestMethod -Uri 'http://127.0.0.1:8080/api/auth/login' -Method Post -ContentType 'application/json' -Body $lb2 -TimeoutSec 20
+    "OK  new user login code=$($l3.code) role=$($l3.data.roleCode)"
+    if ($token -and $reg.data.id) {
+        Invoke-RestMethod -Uri "http://127.0.0.1:8080/api/auth/users/$($reg.data.id)" -Method Delete -Headers @{ Authorization = "Bearer $token" } -TimeoutSec 15 | Out-Null
+    }
+} catch { "FAIL register: $($_.Exception.Message)" }
+
 # trace query (public)
 $t = $null
 for ($i = 0; $i -lt 12 -and -not $t; $i++) {
@@ -164,6 +178,9 @@ try {
 try {
     $page = Invoke-WebRequest -Uri 'http://127.0.0.1:8080/' -UseBasicParsing -TimeoutSec 15
     "OK  demo page http=$($page.StatusCode) bytes=$($page.RawContentLength)"
+    # PS 5.1 decodes body as Latin-1 by default; read raw bytes and decode UTF-8
+    $html = [System.Text.Encoding]::UTF8.GetString($page.RawContentStream.ToArray())
+    "OK  consumer ui: login-button=$($html -match '登录') register-button=$($html -match '注册') qr-or-scan-text=$($html -match '扫码|二维码|/api/trace/qr/')"
 } catch { "FAIL demo page: $($_.Exception.Message)" }
 
 # admin page (Vue build)

@@ -38,6 +38,7 @@ public class JwtAuthFilter implements GlobalFilter, Ordered {
     /** 无需登录即可访问的路径前缀 */
     private static final List<String> WHITE_LIST = List.of(
             "/api/auth/login",
+            "/api/auth/register",
             "/api/trace/",
             "/files/",
             "/index.html",

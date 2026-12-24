@@ -3,7 +3,7 @@
 > 毕业设计工程骨架 · 已在本机（Windows 11 + JDK 23 + MySQL 8.0.15）完整跑通
 
 系统按“生产 → 检测 → 加工 → 仓储 → 物流 → 销售”的链条组织数据，为每一批农产品生成唯一溯源码，
-消费者扫码即可查看全链路档案；后台按角色区分管理员、企业、农户三类用户。
+消费者输入溯源码即可查看全链路档案；后台按角色区分管理员、企业、农户三类用户。
 
 ---
 
@@ -22,9 +22,9 @@
 | 数据库 | MySQL | 8.0.15（独立实例，端口 3307） |
 | 缓存 | Caffeine（Spring Cache 注解） | 随 Spring Boot |
 | 鉴权 | JJWT | 0.12.6 |
-| 消费者端 | 原生 HTML + JS 扫码页（`/`） | - |
+| 消费者端 | 溯源查询页（原生 HTML + JS，`/`） | - |
 | 管理端 | Vue 3 + Vite + Element Plus（`/admin/`） | Vue 3.4 / Vite 5.4 / Element Plus 2.8 |
-| 二维码 | ZXing | 3.5.3 |
+| 二维码（仅后端接口） | ZXing | 3.5.3 |
 
 > **为什么注册中心用 Eureka 而不是 Nacos**：本机无法访问 GitHub，Nacos 服务端只有 GitHub Release 提供下载，
 > 而 Eureka 是纯 Maven 依赖，可以从中央仓库/阿里云镜像直接拉取。两者在“服务注册与发现”能力上等价，
@@ -41,7 +41,7 @@
 | `farm-auth-service` | 8081 | 登录、JWT 签发、用户与角色（增删改）、数据字典 |
 | `farm-production-service` | 8082 | 农户、企业、基地、地块、品类、产品、批次、农事、检测（含报告上传）、投入品 |
 | `farm-circulation-service` | 8083 | 加工批次、包装、仓库、出入库、物流、经销商、销售、召回 |
-| `farm-trace-service` | 8084 | 溯源码生成、扫码聚合查询（Feign + Caffeine）、二维码、看板统计 |
+| `farm-trace-service` | 8084 | 溯源码生成、溯源聚合查询（Feign + Caffeine）、看板统计、二维码接口 |
 | `farm-common` | - | 统一响应 `R`、全局异常、JWT 工具、通用 CRUD 控制器 |
 | `dev/mysql` | 3307 | 独立 MySQL 实例（不占用你原有的 3306） |
 
@@ -84,12 +84,12 @@ dev\start-all.cmd
 按 eureka → gateway → auth → production → circulation → trace 的顺序启动（每步有等待），
 启动完成后访问：
 
-- 消费者扫码页：http://localhost:8080
+- 消费者溯源查询页：http://localhost:8080
 - 管理端：http://localhost:8080/admin/（admin / 123456）
 - 注册中心：http://localhost:8761
 - 停止全部服务：`dev\stop-all.cmd`
 
-**演示账号**：`admin / 123456`（管理员）、`lvyuan / 123456`（企业）
+**演示账号**：`admin / 123456`（管理员）、`lvyuan / 123456`（企业）；管理端登录页与消费者首页均可自助注册（默认农户角色）
 **演示溯源码**：`FT2026000001`
 
 ---
@@ -108,7 +108,7 @@ curl http://localhost:8080/api/batch/1/detail -H "Authorization: Bearer <token>"
 # 3) 不带 token 会被网关拦截（HTTP 401）
 curl -i http://localhost:8080/api/batch/1/detail
 
-# 4) 扫码查询（公开接口，无需 token）
+# 4) 溯源查询（公开接口，无需 token）
 curl http://localhost:8080/api/trace/FT2026000001
 ```
 
@@ -194,7 +194,7 @@ farm-trace/
 | 权限（3） | `sys_user` `sys_role` `sys_user_role` | 用户、角色、关联 |
 | 生产（11） | `t_farmer` `t_enterprise` `t_base` `t_plot` `t_category` `t_product` `t_batch` `t_farming_record` `t_input_material` `t_input_usage` `t_inspection` | 主体、产地、品类、批次、农事、投入品、检测 |
 | 流通（8） | `t_process_batch` `t_package` `t_warehouse` `t_stock_record` `t_logistics` `t_logistics_node` `t_dealer` `t_sale_order` | 加工、包装、仓储、物流、经销、销售 |
-| 溯源（5） | `t_trace_code` `t_trace_event` `t_scan_log` `t_attachment` `t_operation_log` | 溯源码、事件时间轴、扫码日志、附件、操作日志 |
+| 溯源（5） | `t_trace_code` `t_trace_event` `t_scan_log` `t_attachment` `t_operation_log` | 溯源码、事件时间轴、查询日志、附件、操作日志 |
 | 基础（2） | `t_dict` `t_recall` | 数据字典、召回记录（闭环） |
 
 核心链路：`t_batch` → `t_farming_record` / `t_inspection` → `t_process_batch` → `t_package`
@@ -221,9 +221,9 @@ farm-trace/
 | circulation | `GET /api/process/by-batch/{batchId}` | **按批次聚合加工/包装/销售/物流**（供 Feign 调用） |
 | circulation | `GET /api/logistics/{id}/nodes` | 物流轨迹 |
 | circulation | `GET /api/recall/by-batch/{batchId}` | 某批次召回记录 |
-| trace | `GET /api/trace/{code}` | **扫码查询全链路**（公开） |
-| trace | `GET /api/trace/qr/{code}` | **溯源码二维码 PNG**（公开，ZXing 生成） |
-| trace | `GET /api/trace/stats` | **看板统计**（溯源码数/批次/扫码量/趋势/Top10） |
+| trace | `GET /api/trace/{code}` | **溯源查询全链路**（公开） |
+| trace | `GET /api/trace/qr/{code}` | 溯源码二维码 PNG（公开；后端保留，界面已不使用） |
+| trace | `GET /api/trace/stats` | **看板统计**（溯源码数/批次/查询量/趋势/Top10） |
 | trace | `POST /api/trace/generate?batchId=&packageId=` | 生成溯源码 |
 | trace | `GET /api/trace/events/{code}` | 溯源事件时间轴 |
 | trace | `POST /api/trace/event?code=&eventType=&title=` | 追加溯源事件 |
@@ -238,25 +238,25 @@ farm-trace/
 **已完成（可运行）**
 - 微服务拆分与注册发现、网关统一路由与 JWT 鉴权、Feign 服务间调用
 - 29 张表的完整数据模型与演示数据
-- 全链路扫码查询（生产 + 加工 + 物流 + 检测 + 事件时间轴）并带 Caffeine 缓存
+- 全链路溯源查询（生产 + 加工 + 物流 + 检测 + 事件时间轴）并带 Caffeine 缓存
 - 登录鉴权、BCrypt 密码加密（首次启动自动把明文升级为密文）
 - 通用 CRUD 基类：新增业务实体只需写一行 Mapper 就能获得 5 个接口
-- **Vue 3 管理端**（登录 / 数据看板 / 批次管理 / 农事记录 / 检测报告 / 溯源码与二维码打印 / 召回管理 / 用户管理），已构建并挂在网关 `/admin/`
-- **ZXing 二维码**接口与打印页
+- **Vue 3 管理端**（登录 / 注册 / 数据看板 / 批次管理 / 农事记录 / 检测报告 / 溯源码 / 召回管理 / 用户管理），已构建并挂在网关 `/admin/`
+- **ZXing 二维码**后端接口（界面按需求不提供二维码/扫码入口）
 - **数据字典**与**召回记录**两张表及其接口
 - **缓存降级修复**：下游失败的结果不写入缓存（`@Cacheable(unless=...)`），并补了端到端验证
 - **JMeter 压测**：50 并发 × 20 s，实测 P95 125~142 ms、TPS 520~569、0 错误（`dev\jmeter-test.ps1`，结果见 `docs\性能测试-初稿.md`）
 - **检测报告上传**：`POST /api/inspection/upload`，支持 pdf/jpg/png、10MB 限制，文件经网关 `/files/**` 访问
-- **监管数据看板**：`GET /api/trace/stats`，统计溯源码数、批次、扫码量、事件分布、最近 7 天趋势、扫码 Top10（ECharts 图表）
+- **监管数据看板**：`GET /api/trace/stats`，统计溯源码数、批次、查询量、事件分布、最近 7 天趋势、查询 Top10（ECharts 图表）
 - **用户与角色管理**：`/api/auth/users` 增删改查 + `/api/auth/roles`，密码 BCrypt 加密
 - **角色鉴权**：网关对 `/api/auth/users`、`/api/auth/roles` 仅放行 ADMIN，其余角色返回 403
 - **单元测试**：JUnit 5 + Mockito，8 个用例（`TraceServiceTest` 5 个 + `JwtUtilTest` 3 个），`mvn test` 全绿
 
 **待你继续做（毕设主要工作量）**
-1. 扫码计数异步化（当前每次扫码写 `t_scan_log` + 更新 `scan_count`，是压测瓶颈，见 `docs\性能测试-初稿.md`）
+1. 查询计数异步化（当前每次查询写 `t_scan_log` + 更新 `scan_count`，是压测瓶颈，见 `docs\性能测试-初稿.md`）
 2. 限流熔断（Sentinel 已可从中央仓库获取 `sentinel-core`，控制台需另找下载源）
 3. 检测报告在线预览（当前为新窗口打开原文件）与 `t_attachment` 附件表接入
-4. 地图可视化（扫码地区分布，目前 `t_scan_log.region` 为"未知"）
+4. 地图可视化（查询地区分布，目前 `t_scan_log.region` 为"未知"）
 
 ---
 
@@ -286,7 +286,7 @@ JDK 23 默认关闭注解处理器，Lombok 不生效。父 `pom.xml` 已加 `-p
 ## 十、说明
 
 本项目是**可运行的工程骨架**，而不是全部完成的作品：数据模型、微服务骨架、鉴权、
-核心溯源链路、管理端、二维码、字典与召回都已跑通并验证，剩余扩展功能按第八节的清单继续开发即可。
+核心溯源链路、管理端、字典与召回都已跑通并验证，剩余扩展功能按第八节的清单继续开发即可。
 论文中的系统设计章节可以直接使用本工程的模块划分、表结构与接口清单。
 
 ---

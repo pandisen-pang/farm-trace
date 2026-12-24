@@ -8,7 +8,7 @@
         <el-card shadow="never"><div class="stat"><div class="num">{{ stats.batchCount ?? '-' }}</div><div class="label">生产批次</div></div></el-card>
       </el-col>
       <el-col :span="6">
-        <el-card shadow="never"><div class="stat"><div class="num">{{ stats.scanTotal ?? '-' }}</div><div class="label">累计扫码次数</div></div></el-card>
+        <el-card shadow="never"><div class="stat"><div class="num">{{ stats.scanTotal ?? '-' }}</div><div class="label">累计查询次数</div></div></el-card>
       </el-col>
       <el-col :span="6">
         <el-card shadow="never"><div class="stat"><div class="num">{{ stats.eventCount ?? '-' }}</div><div class="label">溯源事件数</div></div></el-card>
@@ -16,7 +16,7 @@
     </el-row>
 
     <el-card shadow="never" style="margin-top: 12px">
-      <template #header>最近 7 天扫码量</template>
+      <template #header>最近 7 天查询量</template>
       <div ref="trendRef" class="chart"></div>
     </el-card>
 
@@ -29,7 +29,7 @@
       </el-col>
       <el-col :span="12">
         <el-card shadow="never">
-          <template #header>扫码最多的溯源码 Top10</template>
+          <template #header>查询最多的溯源码 Top10</template>
           <div ref="topRef" class="chart"></div>
         </el-card>
       </el-col>

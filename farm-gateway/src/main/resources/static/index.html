@@ -57,12 +57,34 @@
         .err { color: #c0392b; font-size: 14px; }
         .empty { color: #8b9c93; font-size: 14px; }
         footer { text-align: center; color: #9aaba2; font-size: 12px; margin-top: 26px; }
+        .topbar {
+            display: flex; align-items: center; justify-content: space-between;
+            margin-bottom: 20px;
+        }
+        .topbar .brand { font-size: 18px; font-weight: 700; color: #2f7d55; letter-spacing: 1px; }
+        .topbar .actions { display: flex; gap: 10px; }
+        .btn {
+            display: inline-block; padding: 8px 18px; border-radius: 9px; text-decoration: none;
+            font-size: 14px; cursor: pointer; border: 1px solid #3f9c6b;
+        }
+        .btn.primary { background: #3f9c6b; color: #fff; }
+        .btn.primary:hover { background: #35875c; }
+        .btn.ghost { background: #fff; color: #2f7d55; }
+        .btn.ghost:hover { background: #eef7f1; }
     </style>
 </head>
 <body>
 <div class="wrap">
+    <div class="topbar">
+        <div class="brand">🌾 农产品溯源系统</div>
+        <div class="actions">
+            <a class="btn ghost" href="/admin/#/login">登录</a>
+            <a class="btn primary" href="/admin/#/login?register=1">注册</a>
+        </div>
+    </div>
+
     <h1>农产品溯源查询</h1>
-    <div class="sub">输入包装上的溯源码，查看从生产、检测、加工到流通的全链条信息</div>
+    <div class="sub">输入溯源码，查看从生产、检测、加工到流通的全链条信息</div>
 
     <div class="card">
         <div class="search">
@@ -123,11 +145,7 @@
                 ${kv('生产者', f.farmerName)}
                 ${kv('采收时间', fmt(b.harvestDate))}
                 ${kv('溯源码', d.traceCode)}
-                ${kv('扫码次数', d.scanCount)}
-            </div>
-            <div style="display:flex; align-items:center; gap:14px; margin-top:14px;">
-                <img src="/api/trace/qr/${encodeURIComponent(d.traceCode)}" width="120" height="120" alt="溯源码二维码">
-                <div style="font-size:13px; color:#6b7c72;">扫码或长按识别二维码，<br>即可查看该产品的全链路溯源信息</div>
+                ${kv('查询次数', d.scanCount)}
             </div>
         </div>`;
 
@@ -172,6 +190,10 @@
     }
 
     $('code').addEventListener('keydown', e => { if (e.key === 'Enter') query(); });
+
+    // 支持 /index.html?code=FT2026000001 直接带溯源码进入
+    const urlCode = new URLSearchParams(location.search).get('code');
+    if (urlCode) { $('code').value = urlCode.trim(); }
     query();
 </script>
 </body>

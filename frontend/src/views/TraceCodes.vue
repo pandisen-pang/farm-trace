@@ -17,24 +17,14 @@
           <el-tag size="small" type="success">{{ row.status }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column prop="scanCount" label="扫码次数" width="100" />
-      <el-table-column label="操作" width="200" fixed="right">
+      <el-table-column prop="scanCount" label="查询次数" width="100" />
+      <el-table-column label="操作" width="140" fixed="right">
         <template #default="{ row }">
-          <el-button link type="primary" @click="showQr(row)">二维码</el-button>
-          <el-button link type="primary" @click="goScan(row)">扫码预览</el-button>
+          <el-button link type="primary" @click="openTrace(row)">查看溯源页</el-button>
         </template>
       </el-table-column>
     </el-table>
   </el-card>
-
-  <el-dialog v-model="qrcodeDialog" title="溯源码二维码" width="360px">
-    <div class="qr-box" v-if="current">
-      <img :src="qrUrl(current.traceCode)" alt="二维码" />
-      <div class="qr-code">{{ current.traceCode }}</div>
-      <div class="qr-tip">打印后贴在包装上，消费者扫码即可查询溯源信息</div>
-      <el-button type="primary" @click="printQr">打印二维码</el-button>
-    </div>
-  </el-dialog>
 
   <el-dialog v-model="dialog" title="生成溯源码" width="460px">
     <el-form :model="form" label-width="90px">
@@ -63,11 +53,7 @@ const rows = ref([])
 const batches = ref([])
 const loading = ref(false)
 const dialog = ref(false)
-const qrcodeDialog = ref(false)
-const current = ref(null)
 const form = reactive({ batchId: null, packageId: 1 })
-
-const qrUrl = (code) => '/api/trace/qr/' + encodeURIComponent(code)
 
 async function load() {
   loading.value = true
@@ -98,36 +84,13 @@ async function generate() {
     ElMessage.success('已生成溯源码：' + res.data.traceCode)
     dialog.value = false
     await load()
-    current.value = res.data
-    qrcodeDialog.value = true
   } catch (e) {
     /* 拦截器已提示 */
   }
 }
 
-function showQr(row) {
-  current.value = row
-  qrcodeDialog.value = true
-}
-
-function goScan(row) {
+function openTrace(row) {
   window.open('/index.html?code=' + encodeURIComponent(row.traceCode), '_blank')
-}
-
-function printQr() {
-  const code = current.value.traceCode
-  const w = window.open('', '_blank', 'width=420,height=520')
-  w.document.write(
-    '<html><head><title>溯源码 ' + code + '</title></head><body style="text-align:center;font-family:sans-serif;">' +
-      '<h3>农产品溯源标签</h3>' +
-      '<img src="' + window.location.origin + qrUrl(code) + '" width="260" height="260" />' +
-      '<div style="font-size:18px;letter-spacing:1px;margin-top:8px;">' + code + '</div>' +
-      '<div style="font-size:12px;color:#777;margin-top:6px;">扫码查询产地、农事、检测与流通信息</div>' +
-      '</body></html>'
-  )
-  w.document.close()
-  w.focus()
-  setTimeout(() => w.print(), 300)
 }
 
 onMounted(load)
@@ -138,24 +101,5 @@ onMounted(load)
   display: flex;
   justify-content: space-between;
   align-items: center;
-}
-.qr-box {
-  text-align: center;
-}
-.qr-box img {
-  width: 240px;
-  height: 240px;
-  border: 1px solid #e6ece8;
-  border-radius: 8px;
-}
-.qr-code {
-  font-size: 16px;
-  letter-spacing: 1px;
-  margin-top: 8px;
-}
-.qr-tip {
-  font-size: 12px;
-  color: #8b9c93;
-  margin: 8px 0 14px;
 }
 </style>
