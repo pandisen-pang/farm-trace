@@ -6,10 +6,7 @@ import com.farmtrace.trace.entity.TraceCode;
 import com.farmtrace.trace.entity.TraceEvent;
 import com.farmtrace.trace.mapper.TraceCodeMapper;
 import com.farmtrace.trace.service.TraceService;
-import com.farmtrace.trace.util.QrCodeUtil;
 import jakarta.servlet.http.HttpServletRequest;
-import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -23,7 +20,7 @@ import java.util.Map;
 
 /**
  * 溯源查询接口。
- * <p>注意：这里没有继承通用 CRUD 控制器，因为扫码查询用的是 /api/trace/{code}，
+ * <p>注意：这里没有继承通用 CRUD 控制器，因为溯源查询用的是 /api/trace/{code}，
  * 与基类的 /{id} 会产生“ambiguous mapping”冲突。</p>
  */
 @RestController
@@ -39,34 +36,17 @@ public class TraceController {
     }
 
     /**
-     * 扫码查询：GET /api/trace/{溯源码}
+     * 溯源查询：GET /api/trace/{溯源码}
      */
     @GetMapping("/{code}")
     public R<Map<String, Object>> query(@PathVariable String code, HttpServletRequest request) {
         int scanCount = traceService.logScan(code, clientIp(request), request.getHeader("User-Agent"));
-        // 复制一份再回填最新扫码次数，避免直接修改缓存中的对象
+        // 复制一份再回填最新查询次数，避免直接修改缓存中的对象
         Map<String, Object> data = new LinkedHashMap<>(traceService.query(code));
         if (scanCount > 0) {
             data.put("scanCount", scanCount);
         }
         return R.ok(data);
-    }
-
-    /**
-     * 溯源码二维码图片：GET /api/trace/qr/{溯源码}，返回 PNG 流
-     */
-    @GetMapping("/qr/{code}")
-    public ResponseEntity<byte[]> qr(@PathVariable String code) {
-        TraceCode tc = traceCodeMapper.selectOne(
-                Wrappers.<TraceCode>lambdaQuery().eq(TraceCode::getTraceCode, code));
-        if (tc == null) {
-            return ResponseEntity.notFound().build();
-        }
-        String content = (tc.getQrContent() == null || tc.getQrContent().isBlank()) ? code : tc.getQrContent();
-        return ResponseEntity.ok()
-                .contentType(MediaType.IMAGE_PNG)
-                .header("Cache-Control", "no-store")
-                .body(QrCodeUtil.png(content, 300));
     }
 
     /**

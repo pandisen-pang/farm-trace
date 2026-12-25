@@ -117,18 +117,18 @@ class TraceServiceTest {
     void logScan_shouldInsertLogAndIncrementCount() {
         TraceCode tc = mockCode();
         tc.setScanCount(5);
-        when(traceCodeMapper.selectOne(any())).thenReturn(tc);
+        when(traceCodeMapper.incrementScanCount("FT2026000001")).thenReturn(1);
         when(scanLogMapper.insert(any(ScanLog.class))).thenReturn(1);
-        when(traceCodeMapper.updateById(any(TraceCode.class))).thenReturn(1);
+        when(traceCodeMapper.selectOne(any())).thenReturn(tc);
 
         int count = traceService.logScan("FT2026000001", "127.0.0.1", "junit");
 
-        assertEquals(6, count);
+        assertEquals(5, count);
     }
 
     @Test
     void logScan_unknownCode_shouldReturnZero() {
-        when(traceCodeMapper.selectOne(any())).thenReturn(null);
+        when(traceCodeMapper.incrementScanCount("NONE")).thenReturn(0);
         assertEquals(0, traceService.logScan("NONE", "127.0.0.1", "junit"));
     }
 }

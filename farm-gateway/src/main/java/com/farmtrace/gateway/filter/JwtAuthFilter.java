@@ -39,12 +39,14 @@ public class JwtAuthFilter implements GlobalFilter, Ordered {
     private static final List<String> WHITE_LIST = List.of(
             "/api/auth/login",
             "/api/auth/register",
-            "/api/trace/",
             "/files/",
             "/index.html",
             "/favicon.ico",
             "/actuator"
     );
+
+    /** /api/trace/ 下需要登录的保留路径（不能被当作溯源码放行） */
+    private static final java.util.Set<String> TRACE_RESERVED = java.util.Set.of("list", "stats");
 
     /** 只有 ADMIN 角色可以访问的路径前缀 */
     private static final List<String> ADMIN_ONLY = List.of(
@@ -55,7 +57,8 @@ public class JwtAuthFilter implements GlobalFilter, Ordered {
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
         String path = exchange.getRequest().getURI().getPath();
-        if ("/".equals(path) || WHITE_LIST.stream().anyMatch(path::startsWith) || path.startsWith("/api/trace")) {
+        String method = exchange.getRequest().getMethod() == null ? "" : exchange.getRequest().getMethod().name();
+        if ("/".equals(path) || WHITE_LIST.stream().anyMatch(path::startsWith) || isPublicTraceQuery(path, method)) {
             return chain.filter(exchange);
         }
 
@@ -79,6 +82,24 @@ public class JwtAuthFilter implements GlobalFilter, Ordered {
             }
         }
         return chain.filter(exchange);
+    }
+
+    /**
+     * 公开的溯源查询：GET /api/trace/{code} 与 GET /api/trace/events/{code}。
+     * <p>注意：/api/trace/generate、/api/trace/event、/api/trace/list、/api/trace/stats 必须登录，
+     * 不能再用 startsWith("/api/trace") 整体放行，否则任何人都能伪造溯源码、篡改事件。</p>
+     */
+    private boolean isPublicTraceQuery(String path, String method) {
+        if (!"GET".equalsIgnoreCase(method)) {
+            return false;
+        }
+        if (path.startsWith("/api/trace/events/")) {
+            return true;
+        }
+        if (path.matches("^/api/trace/[^/]+$")) {
+            return !TRACE_RESERVED.contains(path.substring("/api/trace/".length()));
+        }
+        return false;
     }
 
     private Mono<Void> unauthorized(ServerWebExchange exchange, String msg) {

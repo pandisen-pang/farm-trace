@@ -24,7 +24,6 @@
 | 鉴权 | JJWT | 0.12.6 |
 | 消费者端 | 溯源查询页（原生 HTML + JS，`/`） | - |
 | 管理端 | Vue 3 + Vite + Element Plus（`/admin/`） | Vue 3.4 / Vite 5.4 / Element Plus 2.8 |
-| 二维码（仅后端接口） | ZXing | 3.5.3 |
 
 > **为什么注册中心用 Eureka 而不是 Nacos**：本机无法访问 GitHub，Nacos 服务端只有 GitHub Release 提供下载，
 > 而 Eureka 是纯 Maven 依赖，可以从中央仓库/阿里云镜像直接拉取。两者在“服务注册与发现”能力上等价，
@@ -41,7 +40,7 @@
 | `farm-auth-service` | 8081 | 登录、JWT 签发、用户与角色（增删改）、数据字典 |
 | `farm-production-service` | 8082 | 农户、企业、基地、地块、品类、产品、批次、农事、检测（含报告上传）、投入品 |
 | `farm-circulation-service` | 8083 | 加工批次、包装、仓库、出入库、物流、经销商、销售、召回 |
-| `farm-trace-service` | 8084 | 溯源码生成、溯源聚合查询（Feign + Caffeine）、看板统计、二维码接口 |
+| `farm-trace-service` | 8084 | 溯源码生成、溯源聚合查询（Feign + Caffeine）、看板统计 |
 | `farm-common` | - | 统一响应 `R`、全局异常、JWT 工具、通用 CRUD 控制器 |
 | `dev/mysql` | 3307 | 独立 MySQL 实例（不占用你原有的 3306） |
 
@@ -154,7 +153,6 @@ OK  demo page http=200
 OK  admin page http=200
 OK  dict api code=200 record_type items=5
 OK  recall api code=200 items=1
-OK  qr image http=200 type=image/png
 OK  degradation: http 200, productionError captured
 OK  cache fix: recovered after restart
 ```
@@ -222,14 +220,13 @@ farm-trace/
 | circulation | `GET /api/logistics/{id}/nodes` | 物流轨迹 |
 | circulation | `GET /api/recall/by-batch/{batchId}` | 某批次召回记录 |
 | trace | `GET /api/trace/{code}` | **溯源查询全链路**（公开） |
-| trace | `GET /api/trace/qr/{code}` | 溯源码二维码 PNG（公开；后端保留，界面已不使用） |
 | trace | `GET /api/trace/stats` | **看板统计**（溯源码数/批次/查询量/趋势/Top10） |
 | trace | `POST /api/trace/generate?batchId=&packageId=` | 生成溯源码 |
 | trace | `GET /api/trace/events/{code}` | 溯源事件时间轴 |
 | trace | `POST /api/trace/event?code=&eventType=&title=` | 追加溯源事件 |
 | 各业务服务 | `GET /list`、`GET /{id}`、`POST`、`PUT`、`DELETE /{id}` | 通用 CRUD（继承 `SimpleCrudController`） |
 
-网关白名单：`/api/auth/login`、`/api/trace/**`、静态页面；其余接口必须带 `Authorization: Bearer <token>`。
+网关白名单：`/api/auth/login`、`/api/auth/register`、`GET /api/trace/{code}`、`GET /api/trace/events/{code}`、`/files/**` 与静态页面；`/api/trace/generate`、`/api/trace/event`、`/api/trace/list`、`/api/trace/stats` 必须登录；`/api/auth/users`、`/api/auth/roles` 仅 ADMIN 可访问。
 
 ---
 
@@ -242,7 +239,6 @@ farm-trace/
 - 登录鉴权、BCrypt 密码加密（首次启动自动把明文升级为密文）
 - 通用 CRUD 基类：新增业务实体只需写一行 Mapper 就能获得 5 个接口
 - **Vue 3 管理端**（登录 / 注册 / 数据看板 / 批次管理 / 农事记录 / 检测报告 / 溯源码 / 召回管理 / 用户管理），已构建并挂在网关 `/admin/`
-- **ZXing 二维码**后端接口（界面按需求不提供二维码/扫码入口）
 - **数据字典**与**召回记录**两张表及其接口
 - **缓存降级修复**：下游失败的结果不写入缓存（`@Cacheable(unless=...)`），并补了端到端验证
 - **JMeter 压测**：50 并发 × 20 s，实测 P95 125~142 ms、TPS 520~569、0 错误（`dev\jmeter-test.ps1`，结果见 `docs\性能测试-初稿.md`）

@@ -40,17 +40,7 @@
             <groupId>com.github.ben-manes.caffeine</groupId>
             <artifactId>caffeine</artifactId>
         </dependency>
-        <!-- 二维码生成：core 负责编码，javase 负责输出 PNG -->
-        <dependency>
-            <groupId>com.google.zxing</groupId>
-            <artifactId>core</artifactId>
-            <version>3.5.3</version>
-        </dependency>
-        <dependency>
-            <groupId>com.google.zxing</groupId>
-            <artifactId>javase</artifactId>
-            <version>3.5.3</version>
-        </dependency>
+
         <!-- 单元测试：JUnit 5 + Mockito -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

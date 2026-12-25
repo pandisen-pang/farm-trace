@@ -148,9 +148,12 @@ try {
 
 # trace query (public)
 $t = $null
-for ($i = 0; $i -lt 12 -and -not $t; $i++) {
-    try { $t = Invoke-RestMethod -Uri 'http://127.0.0.1:8080/api/trace/FT2026000001' -TimeoutSec 30 }
-    catch { Start-Sleep -Seconds 3 }
+for ($i = 0; $i -lt 20 -and -not $t; $i++) {
+    try {
+        $r0 = Invoke-RestMethod -Uri 'http://127.0.0.1:8080/api/trace/FT2026000001' -TimeoutSec 30
+        if ($r0.code -eq 200 -and $r0.data -and $r0.data.product -and $r0.data.inspections -and $r0.data.inspections.Count -gt 0) { $t = $r0 }
+    } catch { }
+    if (-not $t) { Start-Sleep -Seconds 3 }
 }
 try {
     if (-not $t) { throw "gateway unavailable after retries" }
@@ -168,11 +171,30 @@ try {
     "    scanCount = $($t.data.scanCount)"
 } catch { "FAIL trace query: $($_.Exception.Message)" }
 
+# second query should increment the count (atomic UPDATE ... scan_count + 1)
+try {
+    $t2 = Invoke-RestMethod -Uri 'http://127.0.0.1:8080/api/trace/FT2026000001' -TimeoutSec 30
+    $c1 = [int]$t.data.scanCount; $c2 = [int]$t2.data.scanCount
+    if ($c2 -eq ($c1 + 1)) { "OK  count incremented: $c1 -> $c2" } else { "WARN count not incremented: $c1 -> $c2" }
+} catch { "FAIL second query: $($_.Exception.Message)" }
+
 # unknown trace code -> HTTP 200 + business code 404 (global exception handler)
 try {
     $bad = Invoke-RestMethod -Uri 'http://127.0.0.1:8080/api/trace/NOT_EXIST_CODE' -TimeoutSec 15
     "OK  unknown code -> business code=$($bad.code) msg=$($bad.msg)"
 } catch { "FAIL unknown code: $($_.Exception.Message)" }
+
+# trace admin APIs must require login (regression: whitelist used to let /api/trace/** through)
+foreach ($u in @('http://127.0.0.1:8080/api/trace/stats', 'http://127.0.0.1:8080/api/trace/list')) {
+    try {
+        Invoke-RestMethod -Uri $u -TimeoutSec 10 | Out-Null
+        "WARN $u was public"
+    } catch { "OK  protected trace api $u -> $($_.Exception.Response.StatusCode.value__)" }
+}
+try {
+    Invoke-RestMethod -Uri 'http://127.0.0.1:8080/api/trace/generate?batchId=1' -Method Post -TimeoutSec 10 | Out-Null
+    "WARN trace generate was public"
+} catch { "OK  trace generate without token -> $($_.Exception.Response.StatusCode.value__)" }
 
 # demo page
 try {
@@ -180,7 +202,10 @@ try {
     "OK  demo page http=$($page.StatusCode) bytes=$($page.RawContentLength)"
     # PS 5.1 decodes body as Latin-1 by default; read raw bytes and decode UTF-8
     $html = [System.Text.Encoding]::UTF8.GetString($page.RawContentStream.ToArray())
-    "OK  consumer ui: login-button=$($html -match '登录') register-button=$($html -match '注册') qr-or-scan-text=$($html -match '扫码|二维码|/api/trace/qr/')"
+    $hasLogin = $html -match '\u767B\u5F55'
+    $hasReg = $html -match '\u6CE8\u518C'
+    $hasQr = $html -match '\u626B\u7801|\u4E8C\u7EF4\u7801|/api/trace/qr/'
+    "OK  consumer ui: login-button=$hasLogin register-button=$hasReg qr-or-scan-text=$hasQr"
 } catch { "FAIL demo page: $($_.Exception.Message)" }
 
 # admin page (Vue build)
@@ -241,12 +266,6 @@ try {
         "OK  role check: enterprise -> $($_.Exception.Response.StatusCode.value__)"
     }
 } catch { "FAIL role check login: $($_.Exception.Message)" }
-
-# QR image (public)
-try {
-    $qr = Invoke-WebRequest -Uri 'http://127.0.0.1:8080/api/trace/qr/FT2026000001' -UseBasicParsing -TimeoutSec 20
-    "OK  qr image http=$($qr.StatusCode) type=$($qr.Headers['Content-Type']) bytes=$($qr.RawContentLength)"
-} catch { "FAIL qr image: $($_.Exception.Message)" }
 
 # degradation: stop production service, query an uncached code -> expect 200 + productionError
 try {

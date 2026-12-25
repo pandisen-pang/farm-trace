@@ -150,12 +150,12 @@ public class TraceService {
     }
 
     /**
-     * 记录扫码日志并累加扫码次数，返回累加后的次数（供接口实时回填，避免缓存里是旧值）
+     * 记录查询日志并原子累加查询次数，返回累加后的次数（供接口实时回填，避免缓存里是旧值）
      */
     public int logScan(String code, String ip, String userAgent) {
-        TraceCode tc = traceCodeMapper.selectOne(
-                Wrappers.<TraceCode>lambdaQuery().eq(TraceCode::getTraceCode, code));
-        if (tc == null) {
+        // 先原子自增：返回 0 说明溯源码不存在，避免“先读后写”在并发下丢失计数
+        int updated = traceCodeMapper.incrementScanCount(code);
+        if (updated == 0) {
             return 0;
         }
         ScanLog scanLog = new ScanLog();
@@ -166,10 +166,9 @@ public class TraceService {
         scanLog.setUserAgent(userAgent);
         scanLogMapper.insert(scanLog);
 
-        int count = (tc.getScanCount() == null ? 0 : tc.getScanCount()) + 1;
-        tc.setScanCount(count);
-        traceCodeMapper.updateById(tc);
-        return count;
+        TraceCode after = traceCodeMapper.selectOne(
+                Wrappers.<TraceCode>lambdaQuery().eq(TraceCode::getTraceCode, code));
+        return after == null || after.getScanCount() == null ? 1 : after.getScanCount();
     }
 
     /**
