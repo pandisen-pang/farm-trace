@@ -48,7 +48,7 @@
 
 ---
 
-## 三、快速开始（4 步）
+## 三、快速开始
 
 ### 1. 启动数据库
 
@@ -90,6 +90,21 @@ dev\start-all.cmd
 
 **演示账号**：`admin / 123456`（管理员）、`lvyuan / 123456`（企业）；管理端登录页与消费者首页均可自助注册（默认农户角色）
 **演示溯源码**：`FT2026000001`
+
+### 5. IDEA 终端一键启动（推荐）
+
+在 IDEA 中打开 `farm-trace` 目录，按 `Alt+F12` 打开终端（默认当前目录即项目根），执行：
+
+```bat
+dev\run.cmd
+```
+
+脚本会依次：启动 MySQL(3307) → 检查数据库（缺失或为空时自动执行 `init-db`）→ 检查 jar（缺失时自动 `build.cmd`）→ 启动 6 个服务。
+
+- PowerShell 终端请写 `.\dev\run.cmd`（也可以用 `cmd /c dev\run.cmd`）
+- 手动分步执行：`dev\start-db.cmd` → `dev\init-db.cmd` → `dev\build.cmd` → `dev\start-all.cmd`
+- 停止全部服务：`dev\stop-all.cmd`
+- IDEA 终端继承启动时的环境变量；若 `java` / `mvn` / `node` 找不到，完全退出 IDEA 再重新打开即可（本机用户 PATH 已配置）
 
 ---
 
