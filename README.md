@@ -80,13 +80,13 @@ dev\build.cmd
 ```bat
 dev\start-all.cmd
 ```
-按 eureka → gateway → auth → production → circulation → trace 的顺序启动（每步有等待），
+按 eureka → gateway → auth → production → circulation → trace 的顺序在**后台静默启动**（每步有等待，不弹窗口，日志写入 `dev\logs\*.log`），
 启动完成后访问：
 
 - 消费者溯源查询页：http://localhost:8080
 - 管理端：http://localhost:8080/admin/（admin / 123456）
 - 注册中心：http://localhost:8761
-- 停止全部服务：`dev\stop-all.cmd`
+- 停止全部服务：`dev\stop-all.cmd`；服务日志：`dev\logs\eureka.log`、`gateway.log`、`trace.log` 等
 
 **演示账号**：`admin / 123456`（管理员）、`lvyuan / 123456`（企业）；管理端登录页与消费者首页均可自助注册（默认农户角色）
 **演示溯源码**：`FT2026000001`
@@ -103,7 +103,7 @@ dev\run.cmd
 
 - PowerShell 终端请写 `.\dev\run.cmd`（也可以用 `cmd /c dev\run.cmd`）
 - 手动分步执行：`dev\start-db.cmd` → `dev\init-db.cmd` → `dev\build.cmd` → `dev\start-all.cmd`
-- 停止全部服务：`dev\stop-all.cmd`
+- 停止全部服务：`dev\stop-all.cmd`；服务日志：`dev\logs\eureka.log`、`gateway.log`、`trace.log` 等
 - IDEA 终端继承启动时的环境变量；若 `java` / `mvn` / `node` 找不到，完全退出 IDEA 再重新打开即可（本机用户 PATH 已配置）
 
 ---

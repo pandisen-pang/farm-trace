@@ -57,6 +57,7 @@ echo [OK] farm-trace is starting up.
 echo      consumer : http://localhost:8080
 echo      admin    : http://localhost:8080/admin/  (admin / 123456)
 echo      eureka   : http://localhost:8761
+echo      logs     : dev\logs\
 echo      stop all : dev\stop-all.cmd
 exit /b 0
 

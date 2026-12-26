@@ -336,5 +336,5 @@ try {
 
 # ---------- 5. cleanup ----------
 foreach ($p in $procs) { try { if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force } } catch { } }
-Get-Process java, mysqld -EA SilentlyContinue | Where-Object { $_.StartTime -gt (Get-Date).AddMinutes(-6) } | ForEach-Object { Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue }
+Get-Process java, javaw, mysqld -EA SilentlyContinue | Where-Object { $_.StartTime -gt (Get-Date).AddMinutes(-6) } | ForEach-Object { Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue }
 "OK  cleaned up"
