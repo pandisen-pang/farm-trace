@@ -10,7 +10,7 @@
         <el-menu-item index="/inspection">检测报告</el-menu-item>
         <el-menu-item index="/trace">溯源码</el-menu-item>
         <el-menu-item index="/recall">召回管理</el-menu-item>
-        <el-menu-item index="/users">用户管理</el-menu-item>
+        <el-menu-item v-if="isAdmin()" index="/users">用户管理</el-menu-item>
       </el-menu>
       <div class="aside-tip">溯源查询页：<br><a href="/" target="_blank">打开消费者端</a></div>
     </el-aside>
@@ -33,6 +33,7 @@
 <script setup>
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { isAdmin } from '../utils/role'
 
 const route = useRoute()
 const router = useRouter()

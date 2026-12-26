@@ -3,7 +3,7 @@
     <template #header>
       <div class="card-head">
         <span>溯源码管理</span>
-        <el-button type="primary" @click="openCreate">生成溯源码</el-button>
+        <el-button v-if="hasRole('ENTERPRISE')" type="primary" @click="openCreate">生成溯源码</el-button>
       </div>
     </template>
 
@@ -48,6 +48,7 @@
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import http from '../api/http'
+import { hasRole } from '../utils/role'
 
 const rows = ref([])
 const batches = ref([])

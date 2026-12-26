@@ -3,7 +3,7 @@
     <template #header>
       <div class="card-head">
         <span>召回管理</span>
-        <el-button type="primary" @click="openCreate">新增召回</el-button>
+        <el-button v-if="hasRole('ENTERPRISE')" type="primary" @click="openCreate">新增召回</el-button>
       </div>
     </template>
 
@@ -25,7 +25,7 @@
         </template>
       </el-table-column>
       <el-table-column prop="operator" label="操作人" width="100" />
-      <el-table-column label="操作" width="90" fixed="right">
+      <el-table-column v-if="hasRole('ENTERPRISE')" label="操作" width="90" fixed="right">
         <template #default="{ row }">
           <el-popconfirm title="确定删除？" @confirm="remove(row)">
             <template #reference>
@@ -81,6 +81,7 @@
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import http from '../api/http'
+import { hasRole } from '../utils/role'
 
 const rows = ref([])
 const batches = ref([])

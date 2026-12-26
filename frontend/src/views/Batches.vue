@@ -3,7 +3,7 @@
     <template #header>
       <div class="card-head">
         <span>批次管理</span>
-        <el-button type="primary" @click="openCreate">新增批次</el-button>
+        <el-button v-if="hasRole('ENTERPRISE')" type="primary" @click="openCreate">新增批次</el-button>
       </div>
     </template>
 
@@ -30,7 +30,7 @@
           <el-tag :type="row.status === '已加工' ? 'success' : 'info'" size="small">{{ row.status }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="操作" width="140" fixed="right">
+      <el-table-column v-if="hasRole('ENTERPRISE')" label="操作" width="140" fixed="right">
         <template #default="{ row }">
           <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
           <el-popconfirm title="确定删除该批次？" @confirm="remove(row)">
@@ -94,6 +94,7 @@
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import http from '../api/http'
+import { hasRole } from '../utils/role'
 
 const rows = ref([])
 const products = ref([])

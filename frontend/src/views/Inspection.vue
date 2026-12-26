@@ -7,7 +7,7 @@
           <el-select v-model="batchId" placeholder="选择批次" style="width: 220px" @change="load">
             <el-option v-for="b in batches" :key="b.id" :label="b.batchNo" :value="b.id" />
           </el-select>
-          <el-button type="primary" :disabled="!batchId" @click="openCreate">新增检测报告</el-button>
+          <el-button v-if="hasRole('ENTERPRISE')" type="primary" :disabled="!batchId" @click="openCreate">新增检测报告</el-button>
         </div>
       </div>
     </template>
@@ -29,7 +29,7 @@
           <span v-else class="muted">未上传</span>
         </template>
       </el-table-column>
-      <el-table-column label="操作" width="90" fixed="right">
+      <el-table-column v-if="hasRole('ENTERPRISE')" label="操作" width="90" fixed="right">
         <template #default="{ row }">
           <el-popconfirm title="确定删除？" @confirm="remove(row)">
             <template #reference>
@@ -81,6 +81,7 @@
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import http from '../api/http'
+import { hasRole } from '../utils/role'
 
 const batches = ref([])
 const rows = ref([])

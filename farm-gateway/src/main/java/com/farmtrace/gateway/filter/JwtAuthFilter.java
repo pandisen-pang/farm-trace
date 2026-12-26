@@ -18,12 +18,15 @@ import reactor.core.publisher.Mono;
 
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * 网关统一鉴权过滤器。
- * <p>白名单（登录、扫码溯源、静态页面）直接放行，其余接口必须携带合法的
- * Authorization: Bearer &lt;token&gt;。</p>
+ * <p>白名单（登录、注册、溯源查询、静态页面）直接放行，其余接口必须携带合法的
+ * Authorization: Bearer &lt;token&gt;；写操作还要校验角色（ADMIN / ENTERPRISE / FARMER）。</p>
  * <p>说明：网关是 WebFlux 技术栈，为避免引入 spring-web/mybatis 依赖，
  * 这里只保留一个轻量的 JWT 校验工具，密钥与 farm-common 中的 JwtUtil 保持一致。</p>
  */
@@ -54,6 +57,28 @@ public class JwtAuthFilter implements GlobalFilter, Ordered {
             "/api/auth/roles"
     );
 
+    /**
+     * 写操作（POST/PUT/DELETE）允许的角色：路径前缀 -> 角色集合。
+     * ADMIN 始终允许，不需要列出；未列出的写路径（如 /api/dict、/api/auth/users）
+     * 默认只有 ADMIN 可写。
+     */
+    private static final Map<String, Set<String>> WRITE_RULES = new LinkedHashMap<>();
+
+    static {
+        // 农事记录与投入品使用：农户录入，企业管理员可代录
+        for (String p : List.of("/api/farming", "/api/usage")) {
+            WRITE_RULES.put(p, Set.of("FARMER", "ENTERPRISE"));
+        }
+        // 生产与流通业务、主数据、溯源生成与事件：企业管理员
+        for (String p : List.of("/api/batch", "/api/inspection", "/api/process", "/api/package",
+                "/api/warehouse", "/api/stock", "/api/logistics", "/api/dealer", "/api/sale",
+                "/api/recall", "/api/farmer", "/api/enterprise", "/api/base", "/api/plot",
+                "/api/category", "/api/product", "/api/material",
+                "/api/trace/generate", "/api/trace/event")) {
+            WRITE_RULES.put(p, Set.of("ENTERPRISE"));
+        }
+    }
+
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
         String path = exchange.getRequest().getURI().getPath();
@@ -74,14 +99,36 @@ public class JwtAuthFilter implements GlobalFilter, Ordered {
             return unauthorized(exchange, "Token 无效或已过期");
         }
 
+        String role = claims.get("role", String.class);
+        if (role == null) {
+            role = "";
+        }
+
         // 角色校验：用户与角色管理仅管理员可用
-        if (ADMIN_ONLY.stream().anyMatch(path::startsWith)) {
-            String role = claims.get("role", String.class);
-            if (!"ADMIN".equals(role)) {
-                return forbidden(exchange, "无权限：仅管理员可操作");
-            }
+        if (ADMIN_ONLY.stream().anyMatch(path::startsWith) && !"ADMIN".equals(role)) {
+            return forbidden(exchange, "无权限：仅管理员可操作");
+        }
+
+        // 角色校验：写操作限定在各自业务范围内（ADMIN 不受限）
+        if (isWrite(method) && !"ADMIN".equals(role) && !canWrite(path, role)) {
+            return forbidden(exchange, "无权限：当前角色不能执行该操作");
         }
         return chain.filter(exchange);
+    }
+
+    private boolean isWrite(String method) {
+        return "POST".equalsIgnoreCase(method) || "PUT".equalsIgnoreCase(method)
+                || "DELETE".equalsIgnoreCase(method) || "PATCH".equalsIgnoreCase(method);
+    }
+
+    private boolean canWrite(String path, String role) {
+        for (Map.Entry<String, Set<String>> entry : WRITE_RULES.entrySet()) {
+            String prefix = entry.getKey();
+            if (path.equals(prefix) || path.startsWith(prefix + "/")) {
+                return entry.getValue().contains(role);
+            }
+        }
+        return false;
     }
 
     /**

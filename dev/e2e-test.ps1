@@ -141,6 +141,7 @@ try {
     $lb2 = '{"username":"' + $uname + '","password":"123456"}'
     $l3 = Invoke-RestMethod -Uri 'http://127.0.0.1:8080/api/auth/login' -Method Post -ContentType 'application/json' -Body $lb2 -TimeoutSec 20
     "OK  new user login code=$($l3.code) role=$($l3.data.roleCode)"
+    $farmerToken = $l3.data.token
     if ($token -and $reg.data.id) {
         Invoke-RestMethod -Uri "http://127.0.0.1:8080/api/auth/users/$($reg.data.id)" -Method Delete -Headers @{ Authorization = "Bearer $token" } -TimeoutSec 15 | Out-Null
     }
@@ -267,6 +268,35 @@ try {
     }
 } catch { "FAIL role check login: $($_.Exception.Message)" }
 
+# role-based write rules: ENTERPRISE may write farming records, FARMER may not write batches
+$entToken = $null
+try { $entToken = $l2.data.token } catch { }
+if ($entToken) {
+    try {
+        $fb = '{"batchId":1,"recordType":"e2e_role","operationDate":"2026-12-01T09:00:00","operator":"e2e","content":"role test"}'
+        $fr = Invoke-RestMethod -Uri 'http://127.0.0.1:8080/api/farming' -Method Post -ContentType 'application/json' -Body $fb -Headers @{ Authorization = "Bearer $entToken" } -TimeoutSec 15
+        "OK  enterprise write farming code=$($fr.code) id=$($fr.data.id)"
+        if ($fr.data.id) {
+            Invoke-RestMethod -Uri "http://127.0.0.1:8080/api/farming/$($fr.data.id)" -Method Delete -Headers @{ Authorization = "Bearer $entToken" } -TimeoutSec 15 | Out-Null
+        }
+    } catch { "FAIL enterprise write farming: $($_.Exception.Message)" }
+}
+if ($farmerToken) {
+    try {
+        Invoke-RestMethod -Uri 'http://127.0.0.1:8080/api/batch' -Method Post -ContentType 'application/json' -Body '{"batchNo":"E2E_FARMER"}' -Headers @{ Authorization = "Bearer $farmerToken" } -TimeoutSec 10 | Out-Null
+        "WARN role check: farmer could write /api/batch"
+    } catch {
+        "OK  role check: farmer write batch -> $($_.Exception.Response.StatusCode.value__)"
+    }
+    try {
+        $fb2 = '{"batchId":1,"recordType":"e2e_farmer","operationDate":"2026-12-01T09:00:00","operator":"e2e","content":"farmer write"}'
+        $fr2 = Invoke-RestMethod -Uri 'http://127.0.0.1:8080/api/farming' -Method Post -ContentType 'application/json' -Body $fb2 -Headers @{ Authorization = "Bearer $farmerToken" } -TimeoutSec 15
+        "OK  farmer write farming code=$($fr2.code)"
+        if ($fr2.data.id) {
+            Invoke-RestMethod -Uri "http://127.0.0.1:8080/api/farming/$($fr2.data.id)" -Method Delete -Headers @{ Authorization = "Bearer $farmerToken" } -TimeoutSec 15 | Out-Null
+        }
+    } catch { "FAIL farmer write farming: $($_.Exception.Message)" }
+} else { "WARN no farmer token for role write checks" }
 # degradation: stop production service, query an uncached code -> expect 200 + productionError
 try {
     $prodProc = $svcProc['production']

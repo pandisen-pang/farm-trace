@@ -1,0 +1,1 @@
+function t(){try{return JSON.parse(localStorage.getItem("user")||"{}").roleCode||""}catch{return""}}function n(...e){const r=t();return r==="ADMIN"||e.includes(r)}function o(){return t()==="ADMIN"}export{n as h,o as i};

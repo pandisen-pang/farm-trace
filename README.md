@@ -226,7 +226,7 @@ farm-trace/
 | trace | `POST /api/trace/event?code=&eventType=&title=` | 追加溯源事件 |
 | 各业务服务 | `GET /list`、`GET /{id}`、`POST`、`PUT`、`DELETE /{id}` | 通用 CRUD（继承 `SimpleCrudController`） |
 
-网关白名单：`/api/auth/login`、`/api/auth/register`、`GET /api/trace/{code}`、`GET /api/trace/events/{code}`、`/files/**` 与静态页面；`/api/trace/generate`、`/api/trace/event`、`/api/trace/list`、`/api/trace/stats` 必须登录；`/api/auth/users`、`/api/auth/roles` 仅 ADMIN 可访问。
+网关白名单：`/api/auth/login`、`/api/auth/register`、`GET /api/trace/{code}`、`GET /api/trace/events/{code}`、`/files/**` 与静态页面；`/api/trace/generate`、`/api/trace/event`、`/api/trace/list`、`/api/trace/stats` 必须登录；`/api/auth/users`、`/api/auth/roles` 仅 ADMIN 可访问。写操作按角色限制：FARMER 只能写农事/投入品（`/api/farming`、`/api/usage`），ENTERPRISE 可写批次、检测、加工、仓储、物流、销售、召回与溯源生成/事件，ADMIN 不受限；字典等其余写接口仅 ADMIN。
 
 ---
 
